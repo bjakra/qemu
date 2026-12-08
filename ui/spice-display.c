@@ -1763,6 +1763,8 @@ void qemu_spice_display_early_init(void)
         } else {
 #if defined(CONFIG_GBM)
             egl_init(qemu_opt_get(opts, "rendernode"), DISPLAY_GL_MODE_ON, &error_fatal);
+            spice_gl_ctx = qemu_egl_rn_ctx;
+            spice_opengl = DISPLAY_GL_MODE_ON;
 #elif defined(CONFIG_EGL)
             if (qemu_egl_init_dpy_cocoa(DISPLAY_GL_MODE_ES)) {
                 error_report("SPICE GL failed to initialize ANGLE display");
