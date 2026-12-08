@@ -90,6 +90,7 @@ struct _DBusDisplayListener {
     guint dbus_filter;
     guint32 display_serial_to_discard;
     guint32 cursor_serial_to_discard;
+    int64_t update_gl_sent_us;
 };
 
 G_DEFINE_TYPE(DBusDisplayListener, dbus_display_listener, G_TYPE_OBJECT)
@@ -228,6 +229,8 @@ static void dbus_update_gl_cb(GObject *source_object,
     d3d_texture2d_acquire0(ddl->d3d_texture, &error_warn);
 #endif
 
+    trace_dbus_update_gl_reply(success,
+        qemu_clock_get_us(QEMU_CLOCK_REALTIME) - ddl->update_gl_sent_us);
     if (!success) {
         error_report("Failed to call update: %s", err->message);
     }
@@ -245,6 +248,9 @@ static void dbus_call_update_gl(DisplayChangeListener *dcl,
 #endif
 
     trace_dbus_update_gl(x, y, w, h);
+#if defined(CONFIG_GBM) || defined(WIN32)
+    ddl->update_gl_sent_us = qemu_clock_get_us(QEMU_CLOCK_REALTIME);
+#endif
 
     glFlush();
 #ifdef CONFIG_GBM
@@ -315,6 +321,7 @@ static void dbus_scanout_dmabuf(DisplayChangeListener *dcl,
     modifier = qemu_dmabuf_get_modifier(dmabuf);
     y0_top = qemu_dmabuf_get_y0_top(dmabuf);
 
+    trace_dbus_scanout("dmabuf", width, height, fourcc, modifier);
     /* FIXME: add missing x/y/w/h support */
     qemu_dbus_display1_listener_call_scanout_dmabuf(
         ddl->proxy, g_variant_new_handle(0),
@@ -723,6 +730,8 @@ static void ddl_scanout(DBusDisplayListener *ddl)
         (GDestroyNotify)pixman_image_unref, pixman_image_ref(ddl->ds->image));
 
     ddl_discard_display_messages(ddl);
+    trace_dbus_scanout("2d", surface_width(ddl->ds), surface_height(ddl->ds),
+                       surface_format(ddl->ds), 0);
 
     qemu_dbus_display1_listener_call_scanout(
         ddl->proxy, surface_width(ddl->ds), surface_height(ddl->ds),
@@ -1163,6 +1172,7 @@ dbus_display_listener_new(const char *bus_name,
     con = qemu_console_lookup_by_index(dbus_display_console_get_index(console));
     assert(con);
     ddl->dcl.con = con;
+    trace_dbus_listener_register(ddl->bus_name);
     register_displaychangelistener(&ddl->dcl);
 
     return ddl;
