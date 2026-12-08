@@ -1174,6 +1174,14 @@ dbus_display_listener_new(const char *bus_name,
     ddl->dcl.con = con;
     trace_dbus_listener_register(ddl->bus_name);
     register_displaychangelistener(&ddl->dcl);
+#ifdef CONFIG_OPENGL
+    if (display_opengl && ddl->ds) {
+        /* Clients (libmks) only import the scanout on UpdateDMABUF; an idle
+         * guest would leave a late-attaching client black until its next frame. */
+        dbus_call_update_gl(&ddl->dcl, 0, 0,
+                            surface_width(ddl->ds), surface_height(ddl->ds));
+    }
+#endif
 
     return ddl;
 }
