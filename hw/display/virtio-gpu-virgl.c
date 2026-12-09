@@ -696,6 +696,18 @@ static void virgl_cmd_set_scanout(VirtIOGPU *g,
             cmd->error = VIRTIO_GPU_RESP_ERR_INVALID_RESOURCE_ID;
             return;
         }
+        if (!info.tex_id && native.type == SCANOUT_TEXTURE_NATIVE_TYPE_NONE) {
+            /*
+             * Blob resources (e.g. Neptune's) have no GL texture to scan out
+             * through this path; the guest follows up with SET_SCANOUT_BLOB.
+             * Displays expect a texture (ui/dbus asserts and kills the VM),
+             * so keep showing the current scanout instead.
+             */
+            qemu_log_mask(LOG_GUEST_ERROR,
+                          "%s: resource %d has no texture, ignored\n",
+                          __func__, ss.resource_id);
+            return;
+        }
         g->parent_obj.enable = 1;
         qemu_console_resize(g->parent_obj.scanout[ss.scanout_id].con,
                             ss.r.width, ss.r.height);
