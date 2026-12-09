@@ -219,8 +219,9 @@ static void dbus_update_gl_cb(GObject *source_object,
     bool success;
 
 #ifdef CONFIG_GBM
+    /* ddl->proxy may already be cleared if the listener vanished meanwhile */
     success = qemu_dbus_display1_listener_call_update_dmabuf_finish(
-        ddl->proxy, res, &err);
+        QEMU_DBUS_DISPLAY1_LISTENER(source_object), res, &err);
 #endif
 
 #ifdef WIN32
@@ -878,7 +879,15 @@ dbus_display_listener_dispose(GObject *object)
 {
     DBusDisplayListener *ddl = DBUS_DISPLAY_LISTENER(object);
 
-    unregister_displaychangelistener(&ddl->dcl);
+    /* dispose may run twice (explicitly on vanish, then on finalize) */
+    if (ddl->dcl.ds) {
+        unregister_displaychangelistener(&ddl->dcl);
+    }
+    if (ddl->conn && ddl->dbus_filter) {
+        /* The filter holds a reference on ddl: drop it to break the cycle. */
+        g_dbus_connection_remove_filter(ddl->conn, ddl->dbus_filter);
+        ddl->dbus_filter = 0;
+    }
     g_clear_object(&ddl->conn);
     g_clear_pointer(&ddl->bus_name, g_free);
     g_clear_object(&ddl->proxy);

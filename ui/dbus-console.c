@@ -178,6 +178,12 @@ listener_vanished_cb(DBusDisplayListener *listener)
 
     trace_dbus_listener_vanished(name);
 
+    /*
+     * ddl and its connection reference each other (connection filter), so the
+     * listener is never finalized on its own: dispose it explicitly, otherwise it
+     * stays registered and keeps receiving display updates for a dead client.
+     */
+    g_object_run_dispose(G_OBJECT(listener));
     g_ptr_array_remove_fast(ddc->listeners, listener);
     qkbd_state_lift_all_keys(ddc->kbd);
 }
